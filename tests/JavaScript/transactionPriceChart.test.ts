@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    buildCryptoDcaChartData,
+    buildTransactionPriceChartData,
     countBuysBelowCurrentPrice,
-} from '../../resources/js/lib/cryptoDca.ts';
+    transactionPriceDomain,
+} from '../../resources/js/lib/transactionPriceChart.ts';
 
 const purchases = [
     {
@@ -32,8 +33,8 @@ const purchases = [
     },
 ];
 
-test('crypto dca chart data is sorted oldest first and carries the current price', () => {
-    const chartData = buildCryptoDcaChartData(purchases, '50000.00');
+test('transaction chart data is sorted oldest first and carries the current price', () => {
+    const chartData = buildTransactionPriceChartData(purchases, '50000.00');
 
     assert.equal(chartData.length, 3);
     assert.equal(chartData[0]?.price, 40000);
@@ -50,7 +51,7 @@ test('crypto dca chart data is sorted oldest first and carries the current price
 
 test('only buys below the current price are counted, sells are ignored', () => {
     const split = countBuysBelowCurrentPrice(
-        buildCryptoDcaChartData(purchases, '50000.00'),
+        buildTransactionPriceChartData(purchases, '50000.00'),
     );
 
     assert.deepEqual(split, { below: 1, total: 2 });
@@ -58,18 +59,64 @@ test('only buys below the current price are counted, sells are ignored', () => {
 
 test('buys at exactly the current price do not count as below', () => {
     const split = countBuysBelowCurrentPrice(
-        buildCryptoDcaChartData(purchases, '40000.00'),
+        buildTransactionPriceChartData(purchases, '40000.00'),
     );
 
     assert.deepEqual(split, { below: 0, total: 2 });
 });
 
 test('empty transaction lists produce empty chart data and zero counts', () => {
-    const chartData = buildCryptoDcaChartData([], '50000.00');
+    const chartData = buildTransactionPriceChartData([], '50000.00');
 
     assert.deepEqual(chartData, []);
     assert.deepEqual(countBuysBelowCurrentPrice(chartData), {
         below: 0,
         total: 0,
     });
+});
+
+test('transactions without a provider can be charted', () => {
+    const [point] = buildTransactionPriceChartData(
+        [
+            {
+                purchased_at: '2026-01-10T10:00:00.000Z',
+                price_per_unit: '199.000',
+                quantity: '1.00000000',
+                transaction_type: 'buy',
+                transaction_type_label: 'Nakup',
+            },
+        ],
+        '252.50',
+    );
+
+    assert.equal(point?.price, 199);
+    assert.equal(point?.providerName, undefined);
+});
+
+test('the price domain includes a current price outside the transaction prices', () => {
+    assert.deepEqual(
+        transactionPriceDomain(
+            buildTransactionPriceChartData(purchases, '75000.00'),
+        ),
+        [40000, 75000],
+    );
+    assert.deepEqual(
+        transactionPriceDomain(
+            buildTransactionPriceChartData(purchases, '30000.00'),
+        ),
+        [30000, 60000],
+    );
+});
+
+test('the price domain of a single transaction spans to the current price', () => {
+    assert.deepEqual(
+        transactionPriceDomain(
+            buildTransactionPriceChartData(purchases.slice(0, 1), '50000.00'),
+        ),
+        [50000, 55000],
+    );
+});
+
+test('the price domain is undefined without transactions', () => {
+    assert.equal(transactionPriceDomain([]), undefined);
 });

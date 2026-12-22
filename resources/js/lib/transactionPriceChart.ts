@@ -1,35 +1,35 @@
-export type CryptoDcaPurchasePoint = {
+export type TransactionPricePoint = {
     purchased_at: string;
     price_per_unit: string;
     quantity: string;
     transaction_type: 'buy' | 'sell';
     transaction_type_label: string;
-    provider: { name: string };
+    provider?: { name: string };
 };
 
-export type CryptoDcaChartPoint = {
+export type TransactionPriceChartPoint = {
     timestamp: number;
     price: number;
     currentPrice: number;
     quantity: number;
     transactionType: 'buy' | 'sell';
     transactionTypeLabel: string;
-    providerName: string;
+    providerName?: string;
 };
 
-export type CryptoDcaBuyPriceSplit = {
+export type BuyPriceSplit = {
     below: number;
     total: number;
 };
 
 /**
- * Turn DCA transactions into chart points sorted from oldest to newest, with
+ * Turn transactions into chart points sorted from oldest to newest, with
  * the symbol's current price carried on every point for the reference line.
  */
-export function buildCryptoDcaChartData(
-    purchases: readonly CryptoDcaPurchasePoint[],
+export function buildTransactionPriceChartData(
+    purchases: readonly TransactionPricePoint[],
     currentPrice: string | number,
-): CryptoDcaChartPoint[] {
+): TransactionPriceChartPoint[] {
     const price = Number(currentPrice);
 
     return purchases
@@ -40,7 +40,7 @@ export function buildCryptoDcaChartData(
             quantity: Number(purchase.quantity),
             transactionType: purchase.transaction_type,
             transactionTypeLabel: purchase.transaction_type_label,
-            providerName: purchase.provider.name,
+            providerName: purchase.provider?.name,
         }))
         .sort((first, second) => first.timestamp - second.timestamp);
 }
@@ -49,12 +49,28 @@ export function buildCryptoDcaChartData(
  * Count how many buy orders were made below the current price.
  */
 export function countBuysBelowCurrentPrice(
-    points: readonly CryptoDcaChartPoint[],
-): CryptoDcaBuyPriceSplit {
+    points: readonly TransactionPriceChartPoint[],
+): BuyPriceSplit {
     const buys = points.filter((point) => point.transactionType === 'buy');
 
     return {
         below: buys.filter((point) => point.price < point.currentPrice).length,
         total: buys.length,
     };
+}
+
+/**
+ * Price range covering every transaction and the current price, so the
+ * reference line stays visible when it lies outside the transaction prices.
+ */
+export function transactionPriceDomain(
+    points: readonly TransactionPriceChartPoint[],
+): [number, number] | undefined {
+    if (points.length === 0) {
+        return undefined;
+    }
+
+    const prices = points.flatMap((point) => [point.price, point.currentPrice]);
+
+    return [Math.min(...prices), Math.max(...prices)];
 }

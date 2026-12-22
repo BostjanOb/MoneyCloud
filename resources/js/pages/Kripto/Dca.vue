@@ -7,7 +7,6 @@ import {
     useForm,
     usePage,
 } from '@inertiajs/vue3';
-import { VisAxis, VisLine, VisScatter, VisXYContainer } from '@unovis/vue';
 import type { AcceptableValue } from 'reka-ui';
 import { computed, ref } from 'vue';
 import { index as balancesIndex } from '@/actions/App/Http/Controllers/CryptoBalanceController';
@@ -22,17 +21,12 @@ import {
 } from '@/actions/App/Http/Controllers/CryptoDcaPurchaseController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import SymbolStatsDialog, {
+    type SymbolStatsSection,
+} from '@/components/SymbolStatsDialog.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { ChartConfig } from '@/components/ui/chart';
-import {
-    ChartContainer,
-    ChartCrosshair,
-    ChartTooltip,
-    ChartTooltipContent,
-    componentToString,
-} from '@/components/ui/chart';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     DropdownMenu,
@@ -66,11 +60,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-    buildCryptoDcaChartData,
-    countBuysBelowCurrentPrice,
-    type CryptoDcaChartPoint,
-} from '@/lib/cryptoDca';
 import { formatSlovenianNumber, formatUnitPrice } from '@/lib/utils';
 
 type ProviderOption = {
@@ -339,11 +328,6 @@ function formatOptionalDateTime(value: string | null): string {
     return value === null ? '–' : formatDateTime(value);
 }
 
-type SymbolStatsSection = {
-    title: string;
-    items: { label: string; value: string; tone?: string }[];
-};
-
 const symbolStatsSections = computed<SymbolStatsSection[]>(() => {
     const group = statsGroup.value;
 
@@ -444,81 +428,6 @@ const symbolStatsSections = computed<SymbolStatsSection[]>(() => {
         },
     ];
 });
-
-const statsChartData = computed<CryptoDcaChartPoint[]>(() => {
-    const group = statsGroup.value;
-
-    if (group === null) {
-        return [];
-    }
-
-    return buildCryptoDcaChartData(group.purchases, group.symbol.current_price);
-});
-
-const statsChartConfig = computed<ChartConfig>(() => ({
-    price: { label: 'Cena transakcije', color: 'var(--chart-2)' },
-    currentPrice: { label: 'Trenutna cena', color: 'var(--muted-foreground)' },
-}));
-
-const buysBelowCurrentPrice = computed(() =>
-    countBuysBelowCurrentPrice(statsChartData.value),
-);
-
-function statsChartXAccessor(point: CryptoDcaChartPoint): number {
-    return point.timestamp;
-}
-
-function statsChartPriceAccessor(point: CryptoDcaChartPoint): number {
-    return point.price;
-}
-
-function statsChartCurrentPriceAccessor(point: CryptoDcaChartPoint): number {
-    return point.currentPrice;
-}
-
-const statsChartCrosshairYAccessors = [
-    statsChartPriceAccessor,
-    statsChartCurrentPriceAccessor,
-];
-const statsChartCrosshairColors = [
-    'var(--color-price)',
-    'var(--color-currentPrice)',
-];
-
-function statsChartPointColor(point: CryptoDcaChartPoint): string {
-    if (point.transactionType === 'sell') {
-        return 'var(--chart-4)';
-    }
-
-    return point.price < point.currentPrice
-        ? 'var(--chart-2)'
-        : 'var(--destructive)';
-}
-
-function statsChartPointShape(point: CryptoDcaChartPoint): string {
-    return point.transactionType === 'sell' ? 'square' : 'circle';
-}
-
-function formatStatsChartDateTick(value: number | Date): string {
-    return new Intl.DateTimeFormat('sl-SI', {
-        dateStyle: 'short',
-    }).format(new Date(Number(value)));
-}
-
-function formatStatsChartPriceTick(value: number | Date): string {
-    return formatUnitPriceMoney(Number(value));
-}
-
-function formatStatsChartTooltipLabel(value: number | Date): string {
-    return new Intl.DateTimeFormat('sl-SI', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-    }).format(new Date(Number(value)));
-}
-
-function formatStatsChartTooltipValue(value: unknown): string {
-    return formatUnitPriceMoney(Number(value));
-}
 
 function openSymbolStats(symbolId: number): void {
     statsSymbolId.value = String(symbolId);
@@ -1470,178 +1379,12 @@ function deletePurchase(purchase: DcaPurchase): void {
             </form>
         </DialogContent>
     </Dialog>
-    <Dialog v-model:open="showSymbolStatsModal">
-        <DialogContent
-            v-if="statsGroup"
-            class="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"
-        >
-            <DialogHeader>
-                <DialogTitle>{{ statsGroup.symbol.symbol }}</DialogTitle>
-                <DialogDescription>
-                    Trenutna cena:
-                    {{ formatUnitPriceMoney(statsGroup.symbol.current_price) }}
-                </DialogDescription>
-            </DialogHeader>
-
-            <div class="grid gap-5 sm:grid-cols-2">
-                <div
-                    v-for="section in symbolStatsSections"
-                    :key="section.title"
-                    class="space-y-2"
-                >
-                    <p
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                    >
-                        {{ section.title }}
-                    </p>
-                    <dl class="grid gap-1 text-sm">
-                        <div
-                            v-for="item in section.items"
-                            :key="item.label"
-                            class="flex items-baseline justify-between gap-4"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ item.label }}
-                            </dt>
-                            <dd
-                                class="font-medium tabular-nums"
-                                :class="item.tone"
-                            >
-                                {{ item.value }}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
-
-            <div class="space-y-2">
-                <p
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                >
-                    Cene transakcij vs. trenutna cena
-                </p>
-
-                <template
-                    v-if="showSymbolStatsModal && statsChartData.length > 0"
-                >
-                    <ChartContainer
-                        :config="statsChartConfig"
-                        cursor
-                        class="!aspect-auto h-[240px] w-full"
-                    >
-                        <VisXYContainer :data="statsChartData">
-                            <VisLine
-                                :x="statsChartXAccessor"
-                                :y="statsChartCurrentPriceAccessor"
-                                color="var(--color-currentPrice)"
-                                :line-width="2"
-                                :line-dash-array="[4, 4]"
-                            />
-                            <VisScatter
-                                :x="statsChartXAccessor"
-                                :y="statsChartPriceAccessor"
-                                :color="statsChartPointColor"
-                                :shape="statsChartPointShape"
-                                :size="10"
-                                stroke-color="var(--background)"
-                                :stroke-width="1.5"
-                            />
-                            <VisAxis
-                                type="x"
-                                :x="statsChartXAccessor"
-                                :tick-format="formatStatsChartDateTick"
-                                :tick-line="false"
-                                :domain-line="false"
-                                :grid-line="false"
-                            />
-                            <VisAxis
-                                type="y"
-                                :tick-format="formatStatsChartPriceTick"
-                                :tick-line="false"
-                                :domain-line="false"
-                                :grid-line="true"
-                            />
-                            <ChartTooltip />
-                            <ChartCrosshair
-                                :x="statsChartXAccessor"
-                                :y="statsChartCrosshairYAccessors"
-                                :color="statsChartCrosshairColors"
-                                :template="
-                                    componentToString(
-                                        statsChartConfig,
-                                        ChartTooltipContent,
-                                        {
-                                            labelFormatter:
-                                                formatStatsChartTooltipLabel,
-                                            valueFormatter:
-                                                formatStatsChartTooltipValue,
-                                        },
-                                    )
-                                "
-                            />
-                        </VisXYContainer>
-                    </ChartContainer>
-
-                    <div
-                        class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
-                    >
-                        <span class="flex items-center gap-1.5">
-                            <span
-                                class="size-2.5 rounded-full"
-                                :style="{ backgroundColor: 'var(--chart-2)' }"
-                            />
-                            Nakup pod trenutno ceno
-                        </span>
-                        <span class="flex items-center gap-1.5">
-                            <span
-                                class="size-2.5 rounded-full"
-                                :style="{
-                                    backgroundColor: 'var(--destructive)',
-                                }"
-                            />
-                            Nakup nad trenutno ceno
-                        </span>
-                        <span class="flex items-center gap-1.5">
-                            <span
-                                class="size-2.5"
-                                :style="{ backgroundColor: 'var(--chart-4)' }"
-                            />
-                            Prodaja
-                        </span>
-                        <span class="flex items-center gap-1.5">
-                            <span
-                                class="h-0.5 w-4"
-                                :style="{
-                                    backgroundColor: 'var(--muted-foreground)',
-                                }"
-                            />
-                            Trenutna cena
-                        </span>
-                    </div>
-
-                    <p class="text-sm">
-                        <span class="font-medium tabular-nums">
-                            {{ buysBelowCurrentPrice.below }} od
-                            {{ buysBelowCurrentPrice.total }}
-                        </span>
-                        nakupov je bilo pod trenutno ceno.
-                    </p>
-                </template>
-
-                <p v-else class="text-sm text-muted-foreground">
-                    Ni transakcij za prikaz grafa.
-                </p>
-            </div>
-
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    @click="showSymbolStatsModal = false"
-                >
-                    Zapri
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+    <SymbolStatsDialog
+        v-if="statsGroup"
+        v-model:open="showSymbolStatsModal"
+        :title="statsGroup.symbol.symbol"
+        :sections="symbolStatsSections"
+        :purchases="statsGroup.purchases"
+        :current-price="statsGroup.symbol.current_price"
+    />
 </template>

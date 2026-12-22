@@ -13,6 +13,9 @@ import {
 } from '@/actions/App/Http/Controllers/InvestmentPurchaseController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import SymbolStatsDialog, {
+    type SymbolStatsSection,
+} from '@/components/SymbolStatsDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -109,6 +112,8 @@ type Purchase = {
     id: number;
     investment_symbol_id: number;
     purchased_at: string;
+    transaction_type: 'buy' | 'sell';
+    transaction_type_label: string;
     quantity: string;
     price_per_unit: string;
     fee: string;
@@ -274,11 +279,6 @@ function formatOptionalDateTime(value: string | null): string {
     return value === null ? '–' : formatDateTime(value);
 }
 
-type SymbolStatsSection = {
-    title: string;
-    items: { label: string; value: string; tone?: string }[];
-};
-
 const symbolStatsSections = computed<SymbolStatsSection[]>(() => {
     const row = statsRow.value;
 
@@ -376,6 +376,13 @@ const symbolStatsSections = computed<SymbolStatsSection[]>(() => {
         },
     ];
 });
+
+const statsPurchases = computed(() =>
+    props.purchases.filter(
+        (purchase) =>
+            purchase.investment_symbol_id === statsRow.value?.symbol_id,
+    ),
+);
 
 function openSymbolStats(row: SymbolSummaryRow): void {
     statsRow.value = row;
@@ -1001,58 +1008,15 @@ function deletePurchase(purchase: Purchase): void {
         </DialogContent>
     </Dialog>
 
-    <Dialog v-model:open="showSymbolStatsModal">
-        <DialogContent v-if="statsRow" class="sm:max-w-lg">
-            <DialogHeader>
-                <DialogTitle>{{ statsRow.symbol }}</DialogTitle>
-                <DialogDescription>
-                    {{ statsRow.type_label }} • Trenutna cena:
-                    {{ formatUnitPriceMoney(statsRow.current_price) }}
-                </DialogDescription>
-            </DialogHeader>
-
-            <div class="grid gap-5">
-                <div
-                    v-for="section in symbolStatsSections"
-                    :key="section.title"
-                    class="space-y-2"
-                >
-                    <p
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                    >
-                        {{ section.title }}
-                    </p>
-                    <dl class="grid gap-1 text-sm">
-                        <div
-                            v-for="item in section.items"
-                            :key="item.label"
-                            class="flex items-baseline justify-between gap-4"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ item.label }}
-                            </dt>
-                            <dd
-                                class="font-medium tabular-nums"
-                                :class="item.tone"
-                            >
-                                {{ item.value }}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
-
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    @click="showSymbolStatsModal = false"
-                >
-                    Zapri
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+    <SymbolStatsDialog
+        v-if="statsRow"
+        v-model:open="showSymbolStatsModal"
+        :title="statsRow.symbol"
+        :description="statsRow.type_label"
+        :sections="symbolStatsSections"
+        :purchases="statsPurchases"
+        :current-price="statsRow.current_price"
+    />
 
     <Dialog v-model:open="showSavingsModal">
         <DialogContent class="sm:max-w-lg">

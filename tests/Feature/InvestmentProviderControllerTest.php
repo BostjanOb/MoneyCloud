@@ -108,6 +108,7 @@ test('authenticated user can view provider pages with summary and filtered symbo
             ->where('symbolSummary.1.total_invested', '170.00')
             ->where('symbolSummary.1.profit_loss', '7.00')
             ->has('purchases', 3)
+            ->where('purchases.0.transaction_type', 'buy')
             ->has('symbolOptions', 2)
             ->where('symbolOptions.0.symbol', 'AAPL')
             ->where('symbolOptions.1.symbol', 'SXR8')
