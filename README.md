@@ -30,7 +30,7 @@ composer install
 3. Install frontend dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
 4. Create your environment file:
@@ -60,5 +60,5 @@ If you are using Laravel Herd, the project is typically available at [http://mon
 ## Notes
 
 - keep Node.js, PHP, and Composer installed locally
-- if frontend changes are not visible, run `npm run dev` or `npm run build`
+- if frontend changes are not visible, run `pnpm run dev` or `pnpm run build`
 - this project uses Laravel, Inertia, Vue, and Tailwind CSS
