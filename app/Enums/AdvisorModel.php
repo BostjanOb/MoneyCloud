@@ -13,8 +13,10 @@ enum AdvisorModel: string
 {
     case ClaudeSonnet5 = 'claude-sonnet-5';
     case ClaudeSonnet55 = 'claude-sonnet-5-5';
+    case ClaudeSonnet56 = 'claude-sonnet-5-6';
     case ClaudeOpus5 = 'claude-opus-5';
     case ClaudeOpus55 = 'claude-opus-5-5';
+    case ClaudeOpus56 = 'claude-opus-5-6';
     case Gpt56Terra = 'gpt-5.6-terra';
     case Gpt56Sol = 'gpt-5.6-sol';
     case Gpt6Sol = 'gpt-6-sol';
@@ -26,7 +28,7 @@ enum AdvisorModel: string
     public function lab(): Lab
     {
         return match ($this) {
-            self::ClaudeSonnet5, self::ClaudeSonnet55, self::ClaudeOpus5, self::ClaudeOpus55 => Lab::Anthropic,
+            self::ClaudeSonnet5, self::ClaudeSonnet55, self::ClaudeSonnet56, self::ClaudeOpus5, self::ClaudeOpus55, self::ClaudeOpus56 => Lab::Anthropic,
             self::Gpt56Terra, self::Gpt56Sol, self::Gpt6Sol, self::Gpt6Luna => Lab::OpenAI,
         };
     }
@@ -39,8 +41,10 @@ enum AdvisorModel: string
         return match ($this) {
             self::ClaudeSonnet5 => 'Claude Sonnet 5',
             self::ClaudeSonnet55 => 'Claude Sonnet 5.5',
+            self::ClaudeSonnet56 => 'Claude Sonnet 5.6',
             self::ClaudeOpus5 => 'Claude Opus 5',
             self::ClaudeOpus55 => 'Claude Opus 5.5',
+            self::ClaudeOpus56 => 'Claude Opus 5.6',
             self::Gpt56Terra => 'GPT-5.6 Terra',
             self::Gpt56Sol => 'GPT-5.6 Sol',
             self::Gpt6Sol => 'GPT-6 Sol',
